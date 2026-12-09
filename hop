@@ -1,5 +1,4 @@
-print("phongdz")
-
+print("Welcome to Real")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local HttpService = game:GetService("HttpService")
@@ -496,7 +495,8 @@ local function isPresent(target)
     if target.Fruit then
         return hasGroundFruit()
     end
-
+    -- The source module does not locally detect Legendary Haki or Berry.
+    -- Legendary Sword detection in the source depends on its private game helper.
     return false
 end
 
@@ -571,7 +571,7 @@ local function startSession()
         }, sealed)
         if not response then return false, code, detail end
         if response.code == "clock" then
-         
+            -- requestRaw has already applied the server clock offset; retry.
         elseif response.code == "key" and premiumKey ~= "" then
             State.BadKey = premiumKey
             premiumKey = ""
@@ -858,6 +858,7 @@ local function makeHopTab(Window, config)
         end,
     })
 
+    local viewportWidth = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize.X or 800
     local serverDropdown = tab:Dropdown({
         Title = "Servers returned by BOMB HUB",
         Desc = "Nhấn Refresh Servers để cập nhật danh sách",
@@ -865,7 +866,7 @@ local function makeHopTab(Window, config)
         Value = nil,
         AllowNone = true,
         SearchBarEnabled = true,
-        MenuWidth = 420,
+        MenuWidth = viewportWidth < 700 and math.max(240, viewportWidth - 48) or 420,
         Callback = function(label)
             selectedEntry = serverMap[label]
             if selectedEntry then
@@ -980,6 +981,7 @@ local function makeHopTab(Window, config)
     return tab
 end
 
+--// Load WindUI and create independent feature tabs
 local function loadWindUI()
     local urls = {
         "https://github.com/Footagesus/WindUI/releases/latest/download/main.lua",
@@ -995,6 +997,9 @@ local function loadWindUI()
 end
 
 WindUI = loadWindUI()
+local viewportSize = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(800, 650)
+local isPhoneScreen = viewportSize.X < 700
+
 local Window = WindUI:CreateWindow({
     Title = "BOMB HOP",
     Author = "BOMB HUB API Server Finder",
@@ -1002,7 +1007,9 @@ local Window = WindUI:CreateWindow({
     Theme = "Crimson",
     Transparent = true,
     Resizable = true,
-    Size = UDim2.fromOffset(800, 650),
+    -- Điện thoại: dùng Scale để cửa sổ luôn nằm gọn trong màn hình.
+    -- Máy tính: giữ kích thước rộng như bản trước.
+    Size = isPhoneScreen and UDim2.fromScale(0.94, 0.82) or UDim2.fromOffset(800, 650),
     ToggleKey = Enum.KeyCode.RightControl,
     Folder = "BOMB_HOP_BOMB HUB",
     OpenButton = {
@@ -1109,6 +1116,7 @@ SettingsTab:Paragraph({
     Desc = "Server list chỉ gồm server có client đã report lên BOMB HUB. Dịch vụ có rate limit và có thể thay đổi API protocol. Không chia sẻ Premium Key.",
 })
 
+-- Initial report and periodic heartbeat, serialized with UI requests.
 task.spawn(function()
     task.wait(5)
     if not State.Busy then
