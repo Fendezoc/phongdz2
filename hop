@@ -1,4 +1,5 @@
-print("Welcome to Real")
+print("Welcome to BOMB")
+
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local HttpService = game:GetService("HttpService")
@@ -1134,4 +1135,4 @@ task.spawn(function()
     end
 end)
 
-notify("BOMB HOP ready", "Chọn tab và target rồi nhấn Refresh Servers.", "bomb")
+notify("BOMB HOP ready", "HOÀN NGU ĂN CỨT CHÓ.", "bomb")
