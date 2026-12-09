@@ -1028,6 +1028,167 @@ local function filterTargets(source, predicate)
     return result
 end
 
+
+-- Auto Hop: tự dừng khi mục tiêu đã xuất hiện trong server hiện tại.
+local AutoHop = {
+    Enabled = false,
+    Targets = {},
+    Category = "Boss",
+    Generation = 0,
+}
+
+local AutoHopGroups = {
+    Boss = Catalog.Boss,
+    Island = filterTargets(Catalog.Island, function(target) return target.Island ~= nil end),
+    Event = filterTargets(Catalog.Island, function(target)
+        return target.Raid or target.Sword or target.Api == "Legendary Haki"
+    end),
+    Moon = filterTargets(Catalog.Island, function(target) return target.Moon ~= nil end),
+    Fruit = filterTargets(Catalog.Island, function(target) return target.Fruit end),
+}
+
+local function makeAutoHopTab(window)
+    local tab = window:Tab({ Title = "Auto Hop", Icon = "repeat" })
+    tab:Section({ Title = "Automatic Server Hop" })
+    tab:Paragraph({
+        Title = "Auto Hop",
+        Desc = "Chọn loại và mục tiêu. Nếu mục tiêu đã có trong server hiện tại, Auto Hop sẽ tự dừng và không chuyển server.",
+    })
+
+    local categoryNames = { "Boss", "Island", "Event", "Moon", "Fruit" }
+    local selectedCategory = "Boss"
+    local selectedTargets = {}
+    local targetMap = {}
+
+    local targetDropdown = tab:Dropdown({
+        Title = "Select targets",
+        Desc = "Có thể chọn nhiều mục tiêu",
+        Values = namesOf(AutoHopGroups.Boss),
+        Value = {},
+        Multi = true,
+        AllowNone = true,
+        SearchBarEnabled = true,
+        Callback = function(value)
+            selectedTargets = {}
+            if type(value) == "string" then value = { value } end
+            if type(value) == "table" then
+                for _, name in ipairs(value) do
+                    if targetMap[name] then
+                        table.insert(selectedTargets, targetMap[name])
+                    end
+                end
+            end
+            AutoHop.Targets = selectedTargets
+        end,
+    })
+
+    tab:Dropdown({
+        Title = "Target type",
+        Desc = "Boss / Island / Event / Moon / Fruit",
+        Values = categoryNames,
+        Value = selectedCategory,
+        AllowNone = false,
+        Callback = function(value)
+            if not AutoHopGroups[value] then return end
+            selectedCategory = value
+            selectedTargets = {}
+            AutoHop.Targets = {}
+            targetMap = mapByName(AutoHopGroups[value])
+            pcall(function()
+                targetDropdown:Refresh(namesOf(AutoHopGroups[value]))
+            end)
+        end,
+    })
+
+    targetMap = mapByName(AutoHopGroups.Boss)
+
+    tab:Button({
+        Title = "Start Auto Hop",
+        Desc = "Tự tìm server cho đến khi tìm thấy mục tiêu",
+        Icon = "play",
+        Callback = function()
+            if AutoHop.Enabled then
+                notify("Auto Hop", "Auto Hop đang chạy rồi.", "info")
+                return
+            end
+            if #selectedTargets == 0 then
+                notify("Chưa chọn mục tiêu", "Hãy chọn ít nhất một mục tiêu trước.", "alert-circle")
+                return
+            end
+
+            AutoHop.Enabled = true
+            local runTargets = table.clone(selectedTargets)
+            AutoHop.Targets = runTargets
+            AutoHop.Generation += 1
+            local thisRun = AutoHop.Generation
+
+            task.spawn(function()
+                notify("Auto Hop", "Đã bật. Đang kiểm tra server hiện tại...", "repeat")
+                while AutoHop.Enabled and AutoHop.Generation == thisRun do
+                    local targetFound = nil
+                    for _, target in ipairs(runTargets) do
+                        if isPresent(target) then
+                            targetFound = target
+                            break
+                        end
+                    end
+
+                    if targetFound then
+                        AutoHop.Enabled = false
+                        notify("Đã tìm thấy!", targetFound.Name .. " đang có trong server hiện tại. Đã dừng Auto Hop.", "check-circle")
+                        break
+                    end
+
+                    if not State.Busy then
+                        State.Busy = true
+                        local ok, servers, err = pcall(fetchServers, runTargets)
+                        if not ok then
+                            notify("Auto Hop", "Lỗi tìm server: " .. tostring(servers), "alert-circle")
+                        elseif type(servers) == "table" and #servers > 0 then
+                            local joined = false
+                            for _, entry in ipairs(servers) do
+                                if not AutoHop.Enabled or AutoHop.Generation ~= thisRun then break end
+                                local joinOk, result, code = pcall(joinEntry, entry)
+                                if joinOk and result then
+                                    joined = true
+                                    notify("Auto Hop", "Đang chuyển tới server có " .. entry.Target.Name, "check-circle")
+                                    AutoHop.Enabled = false
+                                    break
+                                end
+                            end
+                            if not joined and AutoHop.Enabled then
+                                notify("Auto Hop", "Chưa tham gia được server phù hợp. Sẽ thử lại.", "info")
+                            end
+                        elseif err then
+                            notify("Auto Hop", tostring(err), "alert-circle")
+                        end
+                        State.Busy = false
+                    end
+
+                    if AutoHop.Enabled and AutoHop.Generation == thisRun then
+                        task.wait(4) -- Quét lại server mỗi 4 giây
+                    end
+                end
+            end)
+        end,
+    })
+
+    tab:Button({
+        Title = "Stop Auto Hop",
+        Desc = "Dừng vòng lặp tìm server",
+        Icon = "square",
+        Callback = function()
+            AutoHop.Enabled = false
+            AutoHop.Generation += 1
+            notify("Auto Hop", "Đã dừng Auto Hop.", "check-circle")
+        end,
+    })
+
+    return tab
+end
+
+makeAutoHopTab(Window)
+
 makeHopTab(Window, {
     Title = "Boss Hop", Icon = "skull", SectionTitle = "Boss Server Hop",
     Description = "Tìm server có boss được chọn.",
