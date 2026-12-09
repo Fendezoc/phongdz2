@@ -1005,7 +1005,7 @@ local Window = WindUI:CreateWindow({
     Author = "BOMB HUB API Server Finder",
     Icon = "bomb",
     Theme = "Dark",
-    Transparent = true,
+    Transparent = false,
     Resizable = true,
 
     Size = isPhoneScreen and UDim2.fromScale(0.94, 0.82) or UDim2.fromOffset(800, 650),
