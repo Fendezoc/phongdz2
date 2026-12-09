@@ -1004,7 +1004,7 @@ local Window = WindUI:CreateWindow({
     Title = "BOMB HOP",
     Author = "BOMB HUB API Server Finder",
     Icon = "bomb",
-    Theme = "Crimson",
+    Theme = "Dark",
     Transparent = true,
     Resizable = true,
     -- Điện thoại: dùng Scale để cửa sổ luôn nằm gọn trong màn hình.
