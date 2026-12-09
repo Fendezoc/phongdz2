@@ -1029,7 +1029,7 @@ local function filterTargets(source, predicate)
 end
 
 
--- Auto Hop: tự dừng khi mục tiêu đã xuất hiện trong server hiện tại.
+
 local AutoHop = {
     Enabled = false,
     Targets = {},
@@ -1166,7 +1166,7 @@ local function makeAutoHopTab(window)
                     end
 
                     if AutoHop.Enabled and AutoHop.Generation == thisRun then
-                        task.wait(4) -- Quét lại server mỗi 4 giây
+                        task.wait(6) 
                     end
                 end
             end)
@@ -1295,3 +1295,5 @@ task.spawn(function()
 end)
 
 notify("BOMB HOP ready", "HOÀN NGU ĂN CỨT CHÓ.", "bomb")
+
+print ("BOMB HOP Fully Loaded")
