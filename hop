@@ -1,0 +1,1143 @@
+print("Welcome to Real")
+--[[
+    BOMB HOP - BOMB HUB API / WindUI Standalone
+    Tabs: Boss Hop, Island Hop, Moon Hop, Event Hop, Fruit Hop, Settings.
+    Uses the BOMB HUB server-finder protocol found in the user's original BOMB HUB source.
+
+    Notes:
+      * This relies on the BOMB HUB service being online and accepting this client protocol.
+      * Server results exist only when a client reports that server to BOMB HUB.
+      * The server finder may enforce its own rate limits / premium rules.
+      * Some legacy tags (Legendary Haki, Berry, Legendary Sword) are not locally
+        detected by this standalone client; they can only appear if another client reports them.
+]]
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local HttpService = game:GetService("HttpService")
+local Lighting = game:GetService("Lighting")
+local TeleportService = game:GetService("TeleportService")
+local LocalPlayer = Players.LocalPlayer
+local Players5 = Players
+
+local WindUI
+local function notify(title, content, icon)
+    if not WindUI then
+        warn("[BOMB HOP]", title, content)
+        return
+    end
+    pcall(function()
+        WindUI:Notify({
+            Title = tostring(title or "BOMB HOP"),
+            Content = tostring(content or ""),
+            Icon = icon or "info",
+            Duration = 5,
+        })
+    end)
+end
+
+local function getRequestFunction()
+    local env = _G
+    if type(getgenv) == "function" then
+        local ok, value = pcall(getgenv)
+        if ok and type(value) == "table" then
+            env = value
+        end
+    end
+    local requestFunction = env.request or env.http_request
+    if type(requestFunction) ~= "function" and type(env.http) == "table" then
+        requestFunction = env.http.request
+    end
+    if type(requestFunction) ~= "function" then
+        requestFunction = _G.request or _G.http_request
+    end
+    if type(requestFunction) ~= "function" and type(_G.syn) == "table" then
+        requestFunction = _G.syn.request
+    end
+    if type(requestFunction) == "function" then
+        return requestFunction
+    end
+    return nil
+end
+
+local State = {
+    Base = "https://nighthub.site",
+    PremiumKey = "",
+    Offset = 0,
+    Token = nil,
+    SessionKey = nil,
+    Seq = 0,
+    Starting = false,
+    Busy = false,
+    PostedAt = 0,
+    LastReport = 0,
+    Status = "Idle",
+    Joined = {},
+    Pending = {},
+    Tried = {},
+}
+
+local Catalog = {
+    Boss = {
+        { Name = "Dough King", Api = "Dough King", Names = { "Dough King" } },
+        { Name = "Rip Indra", Api = "rip_indra", Names = { "rip_indra", "rip_indra True Form" } },
+        { Name = "Cake Prince", Api = "Cake Prince", Names = { "Cake Prince" } },
+        { Name = "Soul Reaper", Api = "Soul Reaper", Names = { "Soul Reaper" } },
+        { Name = "Tyrant of the Skies", Api = "Tyrant", Names = { "Tyrant of the Skies" } },
+        { Name = "Elite", Api = "Elite Hunter", Names = { "Urban", "Deandre", "Diablo" } },
+        { Name = "Darkbeard", Api = "Darkbeard", Names = { "Darkbeard" } },
+        { Name = "Cursed Captain", Api = "Cursed Captain", Names = { "Cursed Captain" } },
+        { Name = "Cake Queen", Api = "Cake Queen", Names = { "Cake Queen" } },
+        { Name = "Factory", Api = "Factory", Names = { "Core" } },
+        { Name = "Order", Api = "Order", Names = { "Order" } },
+        { Name = "Saber Expert", Api = "Saber Expert", Names = { "Saber Expert" } },
+        { Name = "The Saw", Api = "The Saw", Names = { "The Saw" } },
+        { Name = "Greybeard", Api = "Greybeard", Names = { "Greybeard" } },
+    },
+    Island = {
+        { Name = "Mirage Island", Api = "Mirage Island", Island = "MysticIsland" },
+        { Name = "Kitsune Island", Api = "Kitsune Island", Island = "KitsuneIsland" },
+        { Name = "Prehistoric Island", Api = "Prehistoric", Island = "PrehistoricIsland" },
+        { Name = "Full Moon", Api = "Full Moon", Moon = "9709149431" },
+        { Name = "Near Full Moon", Api = "Near Full Moon", Moon = "9709149052" },
+        { Name = "Legendary Sword", Api = "Legendary Sword", Sword = true },
+        { Name = "Legendary Haki", Api = "Legendary Haki" },
+        { Name = "Pirate Raid", Api = "Pirate Raid", Raid = true },
+        { Name = "Fruit", Api = "Fruit", Fruit = true },
+        { Name = "Berry", Api = "Berry" },
+    },
+}
+
+local CastlePosition = Vector3.new(-5541, 314, -2961)
+local Crypto
+
+local function getAppKey()
+    local encoded = {
+        99,57,107,60,109,59,105,63,111,62,104,56,98,106,110,108,
+        60,59,106,57,99,107,63,109,62,110,56,108,105,98,111,104,
+        107,109,98,63,59,104,57,60,108,56,99,111,62,105,106,107,
+        63,110,60,98,104,59,109,57,105,56,107,62,108,63,110,99,
+    }
+    local chars = table.create(#encoded)
+    for i, value in ipairs(encoded) do
+        chars[i] = string.char(bit32.bxor(value, 90))
+    end
+    return table.concat(chars)
+end
+
+Crypto = {
+				K = {
+					1116352408,
+					1899447441,
+					3049323471,
+					3921009573,
+					961987163,
+					1508970993,
+					2453635748,
+					2870763221,
+					3624381080,
+					310598401,
+					607225278,
+					1426881987,
+					1925078388,
+					2162078206,
+					2614888103,
+					3248222580,
+					3835390401,
+					4022224774,
+					264347078,
+					604807628,
+					770255983,
+					1249150122,
+					1555081692,
+					1996064986,
+					2554220882,
+					2821834349,
+					2952996808,
+					3210313671,
+					3336571891,
+					3584528711,
+					113926993,
+					338241895,
+					666307205,
+					773529912,
+					1294757372,
+					1396182291,
+					1695183700,
+					1986661051,
+					2177026350,
+					2456956037,
+					2730485921,
+					2820302411,
+					3259730800,
+					3345764771,
+					3516065817,
+					3600352804,
+					4094571909,
+					275423344,
+					430227734,
+					506948616,
+					659060556,
+					883997877,
+					958139571,
+					1322822218,
+					1537002063,
+					1747873779,
+					1955562222,
+					2024104815,
+					2227730452,
+					2361852424,
+					2428436474,
+					2756734187,
+					3204031479,
+					3329325298,
+				},
+				Since = 0,
+				Breathe = function()
+					local since = Crypto.Since
+					if os.clock() - since < 0.004 then
+						return
+					end
+					task.wait()
+					Crypto.Since = os.clock()
+				end,
+				Sha = function(arg)
+					local tbl35 = {
+						1779033703,
+						3144134277,
+						1013904242,
+						2773480762,
+						1359893119,
+						2600822924,
+						528734635,
+						1541459225,
+					}
+					local n = #arg * 8
+					local pack = string.pack
+					local str3 = arg
+						.. "\128"
+						.. string.rep("\0", (55 - #arg) % 64)
+						.. pack(">I4I4", math.floor(n / 4294967296), n % 4294967296)
+					local tbl36 = {}
+					local n2 = -63
+					local n3 = #str3 + 0
+					local n4 = 64
+
+					while true do
+						local v19 = n2
+
+						if not (n2 + n4 <= n3) then
+							break
+						end
+
+						local n6 = n2 + n4
+						local n7 = v19 + n4
+						Crypto.Breathe()
+						local n8 = 15
+						local n9 = 1
+						local n10 = -1 + n9
+						local n11 = -1 + n9
+
+						while true do
+							tbl36[n11] = string.unpack(">I4", str3, n7 + n11 * 4)
+							local v20 = n10
+
+							if not (n10 + n9 <= n8) then
+								break
+							end
+
+							n10 += n9
+							n11 = v20 + n9
+						end
+
+						local n12 = 63
+						local n13 = 15 + n9
+						local n14 = 15 + n9
+
+						while true do
+							local v20 = tbl36[n14 - 15]
+							local v21 = tbl36[n14 - 2]
+							local rshift = bit32.rshift
+							local bxor = bit32.bxor
+							local rshift2 = bit32.rshift
+							tbl36[n14] = (
+								tbl36[n14 - 16]
+								+ bit32.bxor(bit32.rrotate(v20, 7), bit32.rrotate(v20, 18), rshift(v20, 3))
+								+ tbl36[n14 - 7]
+								+ bxor(bit32.rrotate(v21, 17), bit32.rrotate(v21, 19), rshift2(v21, 10))
+							) % 4294967296
+							local v22 = n13
+
+							if not (n13 + n9 <= n12) then
+								break
+							end
+
+							n13 += n9
+							n14 = v22 + n9
+						end
+
+						local value, v20, v21, v22, v23, v24, v25, v26 = table.unpack(tbl35)
+						local v27 = n6
+						local v28 = n4
+
+						local v30 = value
+						local v31 = v27
+						local v32 = n3
+						local v33 = v28
+
+						local v35 = v22
+						local v36 = v21
+						local v37 = v20
+						local v38 = v26
+						local v39 = v25
+						local v40 = v24
+						local v41 = v23
+						local n15 = v30
+						local n16 = 63
+						local n17 = 1
+
+						local n19 = -1 + n17
+						local n20 = -1 + n17
+
+						while true do
+							local v42 = n15
+							local v43 = n16
+
+							local rrotate = bit32.rrotate
+							local v45 = bit32.bxor(bit32.rrotate(v41, 6), bit32.rrotate(v41, 11), rrotate(v41, 25))
+							local band = bit32.band
+							local n21 = (
+								v38
+								+ v45
+								+ bit32.bxor(bit32.band(v41, v40), band(bit32.bnot(v41), v39))
+								+ Crypto.K[n20 + 1]
+								+ tbl36[n20]
+							) % 4294967296
+							local rrotate2 = bit32.rrotate
+							local v46 = bit32.bxor(bit32.rrotate(v42, 2), bit32.rrotate(v42, 13), rrotate2(v42, 22))
+							local band2 = bit32.band
+							local v47 = bit32.bxor(bit32.band(v42, v37), bit32.band(v42, v36), band2(v37, v36))
+							local n22 = (v35 + n21) % 4294967296
+							v35 = v36
+							v36 = v37
+							v37 = v42
+							v38 = v39
+							v39 = v40
+							v40 = v41
+							local v48 = v43
+
+							v41 = n22
+							n15 = (n21 + v46 + v47) % 4294967296
+							n16 = v48
+
+							local v50 = n19
+
+							if not (n19 + n17 <= n16) then
+								break
+							end
+
+							n19 += n17
+							n20 = v50 + n17
+						end
+
+						n2 = v31
+						n3 = v32
+						n4 = v33
+
+						for k, v42 in { n15, v37, v36, v35, v41, v40, v39, v38 } do
+							tbl35[k] = (tbl35[k] + v42) % 4294967296
+						end
+					end
+
+					return string.pack(">I4I4I4I4I4I4I4I4", table.unpack(tbl35))
+				end,
+				Hex = function(arg)
+					return (
+						string.gsub(arg, ".", function(arg2)
+							return string.format("%02x", string.byte(arg2))
+						end)
+					)
+				end,
+				Xor = function(arg, arg2)
+					local v19 = table.create(#arg)
+					for n4 = 1, #arg do
+						if n4 % 4096 == 0 then
+							Crypto.Breathe()
+						end
+
+						local byte = string.byte
+						v19[n4] = string.char(bit32.bxor(string.byte(arg, n4), byte(arg2, n4)))
+					end
+
+					return table.concat(v19)
+				end,
+				Hmac = function(arg, arg2)
+					local str3 = arg .. string.rep("\0", 64 - #arg)
+					local v19 = Crypto.Sha(Crypto.Xor(str3, string.rep("6", 64)) .. arg2)
+					return Crypto.Hex(Crypto.Sha(Crypto.Xor(str3, string.rep("\\", 64)) .. v19))
+				end,
+				Stream = function(arg, arg2, arg3)
+					local tbl35 = {}
+					for idx = 0, math.ceil(arg3 / 32) - 1 do
+						table.insert(tbl35, Crypto.Sha(arg .. arg2 .. idx))
+					end
+
+					return string.sub(table.concat(tbl35), 1, arg3)
+				end,
+				Random = function(arg)
+					local userId = Players5.LocalPlayer.UserId
+					local jobId = game.JobId
+					return string.sub(
+						Crypto.Hex(Crypto.Sha(HttpService:GenerateGUID(false) .. userId .. jobId .. os.clock())),
+						1,
+						arg * 2
+					)
+				end,
+				Seal = function(arg, arg2)
+					local v19 = Crypto.Random(12)
+					local v20 = Crypto.Hex(Crypto.Xor(arg2, Crypto.Stream(arg, v19, #arg2)))
+					return v19 .. string.sub(Crypto.Hmac(arg, v19 .. v20), 1, 32) .. v20
+				end,
+				Open = function(arg, arg2)
+					if type(arg2) == "string" then
+						if #arg2 < 56 then
+							return
+						end
+						local str3 = string.sub(arg2, 1, 24)
+						local str4 = string.sub(arg2, 57)
+
+						if string.sub(Crypto.Hmac(arg, str3 .. str4), 1, 32) ~= string.sub(arg2, 25, 56) then
+							return
+						end
+
+						local v19 = string.gsub(str4, "%x%x", function(arg3)
+							return string.char(tonumber(arg3, 16))
+						end)
+
+						local ok, result =
+							pcall(HttpService.JSONDecode, HttpService, Crypto.Xor(v19, Crypto.Stream(arg, str3, #v19)))
+						if ok then
+							return result
+						end
+						return
+					end
+				end,
+			}
+
+
+local function aliveModel(model)
+    if not model or not model:IsA("Model") or not model.Parent then return false end
+    if model:FindFirstChild("VehicleSeat") then return false end
+    local humanoid = model:FindFirstChildOfClass("Humanoid")
+    local root = model:FindFirstChild("HumanoidRootPart")
+    return humanoid ~= nil and root ~= nil and root:IsA("BasePart") and humanoid.Health > 0
+end
+
+local function findAlive(names)
+    for _, container in ipairs({ workspace:FindFirstChild("Enemies"), ReplicatedStorage }) do
+        if container then
+            for _, child in ipairs(container:GetChildren()) do
+                if table.find(names, child.Name) and aliveModel(child) then
+                    return child
+                end
+            end
+        end
+    end
+    return nil
+end
+
+local function hasGroundFruit()
+    for _, item in ipairs(workspace:GetChildren()) do
+        local endsWithFruit = string.match(item.Name, "Fruit%s*$") ~= nil
+        if endsWithFruit then
+            local handle = item:FindFirstChild("Handle")
+            if handle and handle:IsA("BasePart") and (item:IsA("Tool") or item:IsA("Model")) then
+                return true, item
+            end
+        end
+    end
+    return false
+end
+
+local function fruitNames()
+    local names = {}
+    for _, item in ipairs(workspace:GetChildren()) do
+        local handle = item:FindFirstChild("Handle")
+        if string.match(item.Name, "Fruit%s*$") and handle and handle:IsA("BasePart") then
+            table.insert(names, (string.match(item.Name, "^(.-)%s*Fruit%s*$") or item.Name))
+        end
+    end
+    local joined = string.sub(string.gsub(table.concat(names, ", "), "[^%w ',&%.%-]", ""), 1, 60)
+    return joined ~= "" and joined or "Alive"
+end
+
+local function currentSea()
+    return tonumber(string.match(tostring(workspace:GetAttribute("MAP")), "%d")) or 0
+end
+
+local function isPresent(target)
+    if target.Names then
+        return findAlive(target.Names) ~= nil
+    end
+    if target.Island then
+        local map = workspace:FindFirstChild("Map")
+        return map ~= nil and map:FindFirstChild(target.Island) ~= nil
+    end
+    if target.Moon then
+        local sky = Lighting:FindFirstChildOfClass("Sky")
+        if not sky then return false end
+        local isNight = Lighting.ClockTime >= 18 or Lighting.ClockTime < 5
+        if not string.find(tostring(sky.MoonTextureId), target.Moon, 1, true) then return false end
+        return target.Api ~= "Full Moon" or isNight
+    end
+    if target.Raid then
+        for _, container in ipairs({ workspace:FindFirstChild("Enemies"), ReplicatedStorage }) do
+            if container then
+                for _, enemy in ipairs(container:GetChildren()) do
+                    if aliveModel(enemy) then
+                        local root = enemy:FindFirstChild("HumanoidRootPart")
+                        if (root.Position - CastlePosition).Magnitude < 1000 then
+                            return true
+                        end
+                    end
+                end
+            end
+        end
+        return false
+    end
+    if target.Fruit then
+        return hasGroundFruit()
+    end
+    -- The source module does not locally detect Legendary Haki or Berry.
+    -- Legendary Sword detection in the source depends on its private game helper.
+    return false
+end
+
+local function allTargets()
+    local out = {}
+    for _, group in ipairs({ Catalog.Boss, Catalog.Island }) do
+        for _, target in ipairs(group) do table.insert(out, target) end
+    end
+    return out
+end
+
+local function findTargetByApi(apiName)
+    for _, target in ipairs(allTargets()) do
+        if string.lower(target.Api) == string.lower(tostring(apiName)) then
+            return target
+        end
+    end
+    return nil
+end
+
+local function requestRaw(url, headers, body)
+    local requestFunction = getRequestFunction()
+    if not requestFunction then
+        return nil, "http", "Executor không có request/http_request."
+    end
+    headers = headers or {}
+    headers["X-NH-Client"] = "BF1"
+    headers["Content-Type"] = "text/plain"
+    local ok, response = pcall(requestFunction, {
+        Url = url,
+        Method = "POST",
+        Headers = headers,
+        Body = body or "",
+    })
+    if not ok then return nil, "offline", tostring(response) end
+    if type(response) ~= "table" then return nil, "offline", "HTTP response không hợp lệ" end
+    local decodedOk, decoded = pcall(function()
+        return HttpService:JSONDecode(response.Body or response.body or "")
+    end)
+    if not decodedOk or type(decoded) ~= "table" then
+        return nil, "offline", "HTTP " .. tostring(response.StatusCode or "?")
+    end
+    if decoded.code == "clock" and tonumber(decoded.t) then
+        State.Offset = tonumber(decoded.t) - DateTime.now().UnixTimestamp
+    end
+    return decoded
+end
+
+local function startSession()
+    local appKey = getAppKey()
+    local hwid = ""
+    if type(gethwid) == "function" then
+        local ok, value = pcall(gethwid)
+        if ok then hwid = tostring(value or "") end
+    end
+    local premiumKey = State.PremiumKey
+    if premiumKey == State.BadKey then premiumKey = "" end
+
+    for attempt = 1, 3 do
+        local timestamp = tostring(DateTime.now().UnixTimestamp + State.Offset)
+        local sealed = Crypto.Seal(appKey, HttpService:JSONEncode({
+            u = tostring(LocalPlayer.UserId),
+            p = tostring(game.PlaceId),
+            j = game.JobId,
+            n = Crypto.Random(16),
+            k = premiumKey,
+            h = hwid,
+        }))
+        local response, code, detail = requestRaw(State.Base .. "/BF/Servers/Session", {
+            ["X-NH-Ts"] = timestamp,
+            ["X-NH-Sig"] = Crypto.Hmac(appKey, "S|" .. timestamp .. "|" .. sealed),
+        }, sealed)
+        if not response then return false, code, detail end
+        if response.code == "clock" then
+            -- requestRaw has already applied the server clock offset; retry.
+        elseif response.code == "key" and premiumKey ~= "" then
+            State.BadKey = premiumKey
+            premiumKey = ""
+        elseif response.ok then
+            local session = Crypto.Open(appKey, response.d)
+            if type(session) ~= "table" or not session.token or not session.key then
+                return false, "offline", "BOMB HUB session không hợp lệ"
+            end
+            State.Token = session.token
+            State.SessionKey = session.key
+            State.Seq = 0
+            State.PostedAt = 0
+            return true
+        else
+            return false, tostring(response.code or "offline"), detail
+        end
+    end
+    return false, "clock", "Không đồng bộ được thời gian với BOMB HUB"
+end
+
+local function apiCall(path, payload, serverRef, retried)
+    if not State.Token then
+        if State.Starting then
+            repeat task.wait(0.1) until not State.Starting
+        end
+        if not State.Token then
+            State.Starting = true
+            local ok, started, code, detail = pcall(startSession)
+            State.Starting = false
+            if not ok then return nil, "offline", tostring(started) end
+            if not started then return nil, code, detail end
+        end
+    end
+
+    State.Seq += 1
+    local token = State.Token
+    local sessionKey = State.SessionKey
+    local sequence = State.Seq
+    local sealed = payload ~= nil and Crypto.Seal(sessionKey, HttpService:JSONEncode(payload)) or ""
+    local timestamp = tostring(DateTime.now().UnixTimestamp + State.Offset)
+    local signatureParts = {
+        "POST", path, timestamp, tostring(sequence), tostring(serverRef or ""),
+        Crypto.Hex(Crypto.Sha(sealed)),
+    }
+    local signature = Crypto.Hmac(sessionKey, table.concat(signatureParts, "|"))
+    local url = State.Base .. path .. "?token=" .. token .. "&hash=" .. signature
+    if serverRef then url = url .. "&server=" .. tostring(serverRef) end
+
+    local response, code, detail = requestRaw(url, {
+        ["X-NH-Ts"] = timestamp,
+        ["X-NH-Seq"] = tostring(sequence),
+    }, sealed)
+    if not response then return nil, code, detail end
+
+    local retryable = response.code == "token" or response.code == "seq"
+        or response.code == "hash" or response.code == "clock"
+    if retryable and not retried then
+        if State.Token == token then
+            State.Token = nil
+            State.SessionKey = nil
+        end
+        return apiCall(path, payload, serverRef, true)
+    end
+    if not response.ok then
+        return nil, tostring(response.code or "offline"), detail
+    end
+
+    local decoded = Crypto.Open(sessionKey, response.d)
+    if type(decoded) ~= "table" then return {}, nil end
+    return decoded
+end
+
+local function why(code)
+    local reasons = {
+        http = "Executor không có HTTP request.",
+        offline = "BOMB HUB Server Finder đang offline hoặc request thất bại.",
+        key = "Premium key không hợp lệ; đang thử chế độ free.",
+        banned = "BOMB HUB đã giới hạn tài khoản này.",
+        ip = "Mạng đang bị giới hạn request.",
+        slow = "Rate limit; thử lại sau khoảng 30 giây.",
+        cool = "Rate limit; thử lại sau khoảng 30 giây.",
+        poison = "Dữ liệu server chưa được xác thực, thử refresh lại sau.",
+        job = "BOMB HUB không còn giữ thông tin server này.",
+        gone = "Server đã hết hạn; hãy refresh lại.",
+        same = "Đã ở trong server này.",
+        joined = "Server này đã được thử trước đó.",
+        token = "Phiên API đã hết hạn; thử lại.",
+        seq = "Sai thứ tự request; thử lại.",
+        hash = "Xác thực request thất bại; thử lại.",
+        clock = "Không đồng bộ được thời gian.",
+        premium = "Server mới yêu cầu premium hoặc chờ thêm.",
+        limit = "Đã chạm giới hạn hop của dịch vụ.",
+    }
+    return reasons[tostring(code)] or ("BOMB HUB error: " .. tostring(code))
+end
+
+local function serverCall(path, payload, serverRef, retried)
+    local result, code, detail = apiCall(path, payload, serverRef, retried)
+    if not result then
+        State.Status = why(code) .. (detail and (" (" .. tostring(detail) .. ")") or "")
+        return nil, code
+    end
+    State.Status = "Connected to BOMB HUB"
+    return result
+end
+
+local function scanCurrentServer()
+    local found = {}
+    for _, target in ipairs(allTargets()) do
+        if isPresent(target) then
+            local detail = target.Fruit and fruitNames() or "Alive"
+            table.insert(found, { n = target.Api, s = detail, z = currentSea() })
+        end
+    end
+    return found
+end
+
+local function postCurrentServer(force)
+    local now = os.clock()
+    if not force and State.LastReport > 0 and now - State.LastReport < 50 then return true end
+    local result, code = serverCall("/BF/Servers", {
+        j = game.JobId,
+        pl = #Players:GetPlayers(),
+        mx = Players.MaxPlayers,
+        b = scanCurrentServer(),
+    })
+    if result then
+        State.PostedAt = os.clock()
+        State.LastReport = os.clock()
+        return true
+    end
+    return false, code
+end
+
+local function fetchServers(targets)
+    if type(targets) ~= "table" or #targets == 0 then return {}, "Chưa chọn mục cần tìm." end
+    if State.PostedAt == 0 or os.clock() - State.PostedAt > 40 then
+        postCurrentServer(true)
+    end
+    local apiNames = {}
+    for _, target in ipairs(targets) do table.insert(apiNames, target.Api) end
+    local result, code = serverCall("/BF/Servers/List", { q = apiNames })
+    if not result then return {}, why(code) end
+
+    local function isPoisoned(response)
+        for _, item in ipairs(type(response.list) == "table" and response.list or {}) do
+            if item.st == nil then return true end
+        end
+        return false
+    end
+    if isPoisoned(result) then
+        postCurrentServer(true)
+        result, code = serverCall("/BF/Servers/List", { q = apiNames })
+        if not result then return {}, why(code) end
+        if isPoisoned(result) then return {}, why("poison") end
+    end
+
+    local rawList = type(result.list) == "table" and result.list or {}
+    local currentSea = currentSea()
+    local servers = {}
+    for _, item in ipairs(rawList) do
+        local target = findTargetByApi(item.b)
+        local targetSelected = target and table.find(targets, target) ~= nil
+        local serverSea = tonumber(item.z) or 0
+        local sameSea = currentSea == 0 or serverSea == 0 or serverSea == currentSea
+        if targetSelected and sameSea then
+            local players = tonumber(item.pl) or 0
+            local maxPlayers = tonumber(item.mx) or 12
+            if players < maxPlayers then
+                local age = tonumber(item.age) or 0
+                table.insert(servers, {
+                    Target = target,
+                    Ref = tostring(item.s or ""),
+                    Detail = (type(item.st) == "string" and item.st ~= "Alive") and item.st or nil,
+                    Players = players,
+                    Max = maxPlayers,
+                    Age = age,
+                    First = (tonumber(result.at) or 0) - age,
+                    Seen = tonumber(item.ls),
+                })
+            end
+        end
+    end
+    table.sort(servers, function(a, b) return a.Age < b.Age end)
+    return servers
+end
+
+local function resolveServer(ref)
+    local result, code = serverCall("/BF/Servers/Join", {
+        s = ref,
+        u = tostring(LocalPlayer.UserId),
+        pn = LocalPlayer.DisplayName,
+    }, ref)
+    if not result then return nil, code end
+    return result.j, nil
+end
+
+local function joinServer(jobId, targetName)
+    if not jobId or jobId == "" then return false, "JobId trống" end
+    if jobId == game.JobId then return false, "same" end
+    if State.Joined[jobId] then return false, "joined" end
+    State.Joined[jobId] = os.time()
+    State.Pending[jobId] = os.time()
+    State.Status = "Joining " .. tostring(targetName)
+
+    task.spawn(function()
+        local browser = ReplicatedStorage:FindFirstChild("__ServerBrowser")
+        if browser and browser:IsA("RemoteFunction") then
+            local ok, err = pcall(function()
+                browser:InvokeServer("teleport", jobId)
+            end)
+            if not ok then
+                State.Status = "Join failed: " .. tostring(err)
+                notify("Hop failed", State.Status, "alert-circle")
+            end
+        else
+            local ok, err = pcall(function()
+                TeleportService:TeleportToPlaceInstance(game.PlaceId, jobId, LocalPlayer)
+            end)
+            if not ok then
+                State.Status = "Teleport failed: " .. tostring(err)
+                notify("Hop failed", State.Status, "alert-circle")
+            end
+        end
+    end)
+    return true
+end
+
+local function joinEntry(entry)
+    if not entry or not entry.Ref or entry.Ref == "" then return false, "gone" end
+    local jobId, code = resolveServer(entry.Ref)
+    if code == "premium" then
+        State.Status = "Server mới, đợi 10 giây rồi thử lại..."
+        task.wait(math.max(1, 11 - (tonumber(entry.Age) or 0)))
+        jobId, code = resolveServer(entry.Ref)
+    end
+    if not jobId then return false, code or "gone" end
+    return joinServer(jobId, entry.Target and entry.Target.Name or "Server")
+end
+
+local function namesOf(list)
+    local names = {}
+    for _, target in ipairs(list) do table.insert(names, target.Name) end
+    return names
+end
+
+local function mapByName(list)
+    local map = {}
+    for _, target in ipairs(list) do map[target.Name] = target end
+    return map
+end
+
+local function makeHopTab(Window, config)
+    local tab = Window:Tab({ Title = config.Title, Icon = config.Icon })
+    tab:Section({ Title = config.SectionTitle or "BOMB HUB Server Finder" })
+    tab:Paragraph({
+        Title = config.Description or "Chọn mục cần tìm",
+        Desc = "Refresh sẽ truy vấn trực tiếp BOMB HUB API và tải các server đã được client báo cáo.",
+    })
+
+    local availableNames = namesOf(config.Targets)
+    local targetsByName = mapByName(config.Targets)
+    local selectedTargets = {}
+    local serverMap = {}
+    local selectedEntry = nil
+
+    tab:Dropdown({
+        Title = config.TargetLabel or "Targets",
+        Desc = config.TargetDescription or "Có thể chọn nhiều mục trong tab này",
+        Values = availableNames,
+        Value = {},
+        Multi = true,
+        AllowNone = true,
+        SearchBarEnabled = true,
+        Callback = function(value)
+            selectedTargets = {}
+            if type(value) == "string" then value = { value } end
+            if type(value) == "table" then
+                for _, name in ipairs(value) do
+                    if targetsByName[name] then table.insert(selectedTargets, targetsByName[name]) end
+                end
+            end
+            selectedEntry = nil
+        end,
+    })
+
+    local serverDropdown = tab:Dropdown({
+        Title = "Servers returned by BOMB HUB",
+        Desc = "Nhấn Refresh Servers để cập nhật danh sách",
+        Values = {},
+        Value = nil,
+        AllowNone = true,
+        SearchBarEnabled = true,
+        Callback = function(label)
+            selectedEntry = serverMap[label]
+            if selectedEntry then
+                notify("Server selected", ("%s | %d/%d | age %ds"):format(
+                    selectedEntry.Target.Name,
+                    selectedEntry.Players,
+                    selectedEntry.Max,
+                    selectedEntry.Age
+                ), "check")
+            end
+        end,
+    })
+
+    tab:Button({
+        Title = "Refresh Servers",
+        Desc = "Lấy danh sách server theo mục đã chọn",
+        Icon = "refresh-cw",
+        Callback = function()
+            if State.Busy then
+                notify("Please wait", "BOMB HUB request khác đang chạy.", "clock")
+                return
+            end
+            if #selectedTargets == 0 then
+                notify("Chưa chọn mục", "Chọn ít nhất một target trước khi refresh.", "alert-circle")
+                return
+            end
+            State.Busy = true
+            task.spawn(function()
+                notify("BOMB HUB", "Đang truy vấn danh sách server...", "loader")
+                local callOk, servers, err = pcall(fetchServers, selectedTargets)
+                if not callOk then
+                    State.Busy = false
+                    notify("Refresh failed", tostring(servers), "alert-circle")
+                    return
+                end
+                local labels = {}
+                serverMap = {}
+                selectedEntry = nil
+                for index, entry in ipairs(servers) do
+                    local label = ("%02d | %s | %d/%d | %ds"):format(
+                        index,
+                        entry.Target.Name .. (entry.Detail and (" (" .. entry.Detail .. ")") or ""),
+                        entry.Players,
+                        entry.Max,
+                        entry.Age
+                    )
+                    table.insert(labels, label)
+                    serverMap[label] = entry
+                end
+                pcall(function() serverDropdown:Refresh(labels) end)
+                State.Busy = false
+                if err then
+                    notify("Refresh failed", tostring(err), "alert-circle")
+                elseif #labels == 0 then
+                    notify("No server found", "BOMB HUB chưa có server phù hợp được báo cáo.", "search-x")
+                else
+                    notify("Refresh complete", ("Tìm thấy %d server."):format(#labels), "check-circle")
+                end
+            end)
+        end,
+    })
+
+    tab:Button({
+        Title = "Join Selected Server",
+        Desc = "Resolve server reference bằng BOMB HUB rồi tham gia",
+        Icon = "log-in",
+        Callback = function()
+            if State.Busy then
+                notify("Please wait", "BOMB HUB request khác đang chạy.", "clock")
+                return
+            end
+            if not selectedEntry then
+                notify("Chưa chọn server", "Refresh rồi chọn một server trong danh sách.", "alert-circle")
+                return
+            end
+            State.Busy = true
+            task.spawn(function()
+                local callOk, ok, code = pcall(joinEntry, selectedEntry)
+                State.Busy = false
+                if not callOk then
+                    notify("Join failed", tostring(ok), "alert-circle")
+                elseif not ok then
+                    notify("Join failed", why(code), "alert-circle")
+                else
+                    notify("Joining", "Đang chuyển tới " .. selectedEntry.Target.Name, "check-circle")
+                end
+            end)
+        end,
+    })
+
+    tab:Button({
+        Title = "Report Current Server",
+        Desc = "Gửi trạng thái hiện tại lên BOMB HUB để các client khác tìm thấy",
+        Icon = "upload",
+        Callback = function()
+            if State.Busy then
+                notify("Please wait", "BOMB HUB request khác đang chạy.", "clock")
+                return
+            end
+            State.Busy = true
+            task.spawn(function()
+                local ok, code = postCurrentServer()
+                State.Busy = false
+                if ok then
+                    notify("Report sent", "Đã báo cáo server hiện tại lên BOMB HUB.", "check-circle")
+                else
+                    notify("Report failed", why(code), "alert-circle")
+                end
+            end)
+        end,
+    })
+    return tab
+end
+
+--// Load WindUI and create independent feature tabs
+local function loadWindUI()
+    local urls = {
+        "https://github.com/Footagesus/WindUI/releases/latest/download/main.lua",
+        "https://raw.githubusercontent.com/Footagesus/WindUI/main/dist/main.lua",
+    }
+    for _, url in ipairs(urls) do
+        local ok, library = pcall(function()
+            return loadstring(game:HttpGet(url))()
+        end)
+        if ok and library then return library end
+    end
+    error("Không tải được WindUI")
+end
+
+WindUI = loadWindUI()
+local Window = WindUI:CreateWindow({
+    Title = "BOMB HOP",
+    Author = "BOMB HUB API Server Finder",
+    Icon = "bomb",
+    Theme = "Crimson",
+    Transparent = true,
+    Resizable = true,
+    Size = UDim2.fromOffset(650, 500),
+    ToggleKey = Enum.KeyCode.RightControl,
+    Folder = "BOMB_HOP_BOMB HUB",
+    OpenButton = {
+        Title = "BOMB HOP",
+        Icon = "bomb",
+        Enabled = true,
+        Draggable = true,
+        OnlyMobile = false,
+    },
+})
+
+local function filterTargets(source, predicate)
+    local result = {}
+    for _, target in ipairs(source) do
+        if predicate(target) then table.insert(result, target) end
+    end
+    return result
+end
+
+makeHopTab(Window, {
+    Title = "Boss Hop", Icon = "skull", SectionTitle = "Boss Server Hop",
+    Description = "Tìm server có boss được chọn.",
+    TargetLabel = "Bosses to Find",
+    TargetDescription = "Chọn một hoặc nhiều boss; Refresh sẽ lấy server có boss được báo cáo lên BOMB HUB.",
+    Targets = Catalog.Boss,
+})
+makeHopTab(Window, {
+    Title = "Island Hop", Icon = "mountain", SectionTitle = "Island Server Hop",
+    Description = "Tìm Mirage, Kitsune hoặc Prehistoric Island.",
+    Targets = filterTargets(Catalog.Island, function(t) return t.Island ~= nil end),
+})
+makeHopTab(Window, {
+    Title = "Moon Hop", Icon = "moon", SectionTitle = "Moon Server Hop",
+    Description = "Tìm Full Moon hoặc Near Full Moon.",
+    Targets = filterTargets(Catalog.Island, function(t) return t.Moon ~= nil end),
+})
+makeHopTab(Window, {
+    Title = "Event Hop", Icon = "calendar-clock", SectionTitle = "Event Server Hop",
+    Description = "Tìm Pirate Raid và các event tag có trong BOMB HUB list.",
+    Targets = filterTargets(Catalog.Island, function(t) return t.Raid or t.Sword or t.Api == "Legendary Haki" end),
+})
+makeHopTab(Window, {
+    Title = "Fruit Hop", Icon = "apple", SectionTitle = "Fruit Server Hop",
+    Description = "Tìm server có Fruit hoặc Berry tag. Berry chỉ xuất hiện nếu có client khác báo cáo tag này.",
+    Targets = filterTargets(Catalog.Island, function(t) return t.Fruit or t.Api == "Berry" end),
+})
+
+local SettingsTab = Window:Tab({ Title = "Settings", Icon = "settings" })
+SettingsTab:Section({ Title = "BOMB HUB API" })
+SettingsTab:Input({
+    Title = "khong co gi",
+    Desc = "khong co gi",
+    Value = "",
+    Placeholder = "Optional BOMB HUB premium key",
+    Callback = function(value)
+        State.PremiumKey = tostring(value or "")
+        State.Token = nil
+        State.SessionKey = nil
+    end,
+})
+SettingsTab:Button({
+    Title = "Test BOMB HUB Connection",
+    Desc = "Khởi tạo phiên API BOMB HUB",
+    Icon = "plug",
+    Callback = function()
+        if State.Busy then
+            notify("Please wait", "Request khác đang chạy.", "clock")
+            return
+        end
+        State.Busy = true
+        task.spawn(function()
+            local callOk, ok, code, detail = pcall(startSession)
+            State.Busy = false
+            if not callOk then
+                notify("Connection failed", tostring(ok), "alert-circle")
+            elseif ok then
+                notify("BOMB HUB online", "Đã tạo session thành công.", "check-circle")
+            else
+                notify("Connection failed", why(code) .. (detail and (" " .. tostring(detail)) or ""), "alert-circle")
+            end
+        end)
+    end,
+})
+SettingsTab:Button({
+    Title = "Report Current Server",
+    Desc = "Gửi thông tin JobId, player count và các tag nhận diện được",
+    Icon = "upload",
+    Callback = function()
+        if State.Busy then return end
+        State.Busy = true
+        task.spawn(function()
+            local ok, code = postCurrentServer()
+            State.Busy = false
+            notify(ok and "Report sent" or "Report failed", ok and "Đã gửi thông tin server." or why(code), ok and "check" or "alert-circle")
+        end)
+    end,
+})
+SettingsTab:Paragraph({
+    Title = "Status",
+    Desc = "BOMB HUB " .. State.Status,
+})
+SettingsTab:Paragraph({
+    Title = "Important",
+    Desc = "Server list chỉ gồm server có client đã report lên BOMB HUB. Dịch vụ có rate limit và có thể thay đổi API protocol. Không chia sẻ Premium Key.",
+})
+
+-- Initial report and periodic heartbeat, serialized with UI requests.
+task.spawn(function()
+    task.wait(5)
+    if not State.Busy then
+        State.Busy = true
+        pcall(postCurrentServer, true)
+        State.Busy = false
+    end
+    while true do
+        task.wait(60)
+        if not State.Busy then
+            State.Busy = true
+            pcall(postCurrentServer, true)
+            State.Busy = false
+        end
+    end
+end)
+
+notify("BOMB HOP ready", "Đang dùng BOMB HUB API. Chọn tab và target rồi nhấn Refresh Servers.", "bomb")
