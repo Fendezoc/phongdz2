@@ -1,16 +1,4 @@
-print("Welcome to Real")
---[[
-    BOMB HOP - BOMB HUB API / WindUI Standalone
-    Tabs: Boss Hop, Island Hop, Moon Hop, Event Hop, Fruit Hop, Settings.
-    Uses the BOMB HUB server-finder protocol found in the user's original BOMB HUB source.
-
-    Notes:
-      * This relies on the BOMB HUB service being online and accepting this client protocol.
-      * Server results exist only when a client reports that server to BOMB HUB.
-      * The server finder may enforce its own rate limits / premium rules.
-      * Some legacy tags (Legendary Haki, Berry, Legendary Sword) are not locally
-        detected by this standalone client; they can only appear if another client reports them.
-]]
+print("phongdz")
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -201,8 +189,8 @@ Crypto = {
 					task.wait()
 					Crypto.Since = os.clock()
 				end,
-				Sha = function(arg)
-					local tbl35 = {
+				Sha = function(message)
+					local hashState = {
 						1779033703,
 						3144134277,
 						1013904242,
@@ -212,210 +200,210 @@ Crypto = {
 						528734635,
 						1541459225,
 					}
-					local n = #arg * 8
+					local messageBitLength = #message * 8
 					local pack = string.pack
-					local str3 = arg
+					local str3 = message
 						.. "\128"
-						.. string.rep("\0", (55 - #arg) % 64)
-						.. pack(">I4I4", math.floor(n / 4294967296), n % 4294967296)
-					local tbl36 = {}
-					local n2 = -63
-					local n3 = #str3 + 0
-					local n4 = 64
+						.. string.rep("\0", (55 - #message) % 64)
+						.. pack(">I4I4", math.floor(messageBitLength / 4294967296), messageBitLength % 4294967296)
+					local messageSchedule = {}
+					local blockOffset = -63
+					local paddedMessageLength = #str3 + 0
+					local blockSize = 64
 
 					while true do
-						local v19 = n2
+						local hashTemp1 = blockOffset
 
-						if not (n2 + n4 <= n3) then
+						if not (blockOffset + blockSize <= paddedMessageLength) then
 							break
 						end
 
-						local n6 = n2 + n4
-						local n7 = v19 + n4
+						local blockEndOffset = blockOffset + blockSize
+						local wordStartOffset = hashTemp1 + blockSize
 						Crypto.Breathe()
-						local n8 = 15
-						local n9 = 1
-						local n10 = -1 + n9
-						local n11 = -1 + n9
+						local lastInitialWordIndex = 15
+						local wordIndexStep = 1
+						local currentWordIndex = -1 + wordIndexStep
+						local wordArrayIndex = -1 + wordIndexStep
 
 						while true do
-							tbl36[n11] = string.unpack(">I4", str3, n7 + n11 * 4)
-							local v20 = n10
+							messageSchedule[wordArrayIndex] = string.unpack(">I4", str3, wordStartOffset + wordArrayIndex * 4)
+							local hashTemp2 = currentWordIndex
 
-							if not (n10 + n9 <= n8) then
+							if not (currentWordIndex + wordIndexStep <= lastInitialWordIndex) then
 								break
 							end
 
-							n10 += n9
-							n11 = v20 + n9
+							currentWordIndex += wordIndexStep
+							wordArrayIndex = hashTemp2 + wordIndexStep
 						end
 
-						local n12 = 63
-						local n13 = 15 + n9
-						local n14 = 15 + n9
+						local lastScheduleIndex = 63
+						local scheduleIndex = 15 + wordIndexStep
+						local currentScheduleIndex = 15 + wordIndexStep
 
 						while true do
-							local v20 = tbl36[n14 - 15]
-							local v21 = tbl36[n14 - 2]
+							local hashTemp2 = messageSchedule[currentScheduleIndex - 15]
+							local hashTemp3 = messageSchedule[currentScheduleIndex - 2]
 							local rshift = bit32.rshift
 							local bxor = bit32.bxor
 							local rshift2 = bit32.rshift
-							tbl36[n14] = (
-								tbl36[n14 - 16]
-								+ bit32.bxor(bit32.rrotate(v20, 7), bit32.rrotate(v20, 18), rshift(v20, 3))
-								+ tbl36[n14 - 7]
-								+ bxor(bit32.rrotate(v21, 17), bit32.rrotate(v21, 19), rshift2(v21, 10))
+							messageSchedule[currentScheduleIndex] = (
+								messageSchedule[currentScheduleIndex - 16]
+								+ bit32.bxor(bit32.rrotate(hashTemp2, 7), bit32.rrotate(hashTemp2, 18), rshift(hashTemp2, 3))
+								+ messageSchedule[currentScheduleIndex - 7]
+								+ bxor(bit32.rrotate(hashTemp3, 17), bit32.rrotate(hashTemp3, 19), rshift2(hashTemp3, 10))
 							) % 4294967296
-							local v22 = n13
+							local hashTemp4 = scheduleIndex
 
-							if not (n13 + n9 <= n12) then
+							if not (scheduleIndex + wordIndexStep <= lastScheduleIndex) then
 								break
 							end
 
-							n13 += n9
-							n14 = v22 + n9
+							scheduleIndex += wordIndexStep
+							currentScheduleIndex = hashTemp4 + wordIndexStep
 						end
 
-						local value, v20, v21, v22, v23, v24, v25, v26 = table.unpack(tbl35)
-						local v27 = n6
-						local v28 = n4
+						local value, hashTemp2, hashTemp3, hashTemp4, hashTemp5, hashTemp6, hashTemp7, hashTemp8 = table.unpack(hashState)
+						local hashTemp9 = blockEndOffset
+						local hashTemp10 = blockSize
 
-						local v30 = value
-						local v31 = v27
-						local v32 = n3
-						local v33 = v28
+						local hashTemp12 = value
+						local hashTemp13 = hashTemp9
+						local hashTemp14 = paddedMessageLength
+						local hashTemp15 = hashTemp10
 
-						local v35 = v22
-						local v36 = v21
-						local v37 = v20
-						local v38 = v26
-						local v39 = v25
-						local v40 = v24
-						local v41 = v23
-						local n15 = v30
-						local n16 = 63
-						local n17 = 1
+						local hashTemp17 = hashTemp4
+						local hashTemp18 = hashTemp3
+						local hashTemp19 = hashTemp2
+						local hashTemp20 = hashTemp8
+						local hashTemp21 = hashTemp7
+						local hashTemp22 = hashTemp6
+						local hashTemp23 = hashTemp5
+						local workingHashA = hashTemp12
+						local lastRoundIndex = 63
+						local roundIndexStep = 1
 
-						local n19 = -1 + n17
-						local n20 = -1 + n17
+						local roundCounter = -1 + roundIndexStep
+						local constantIndex = -1 + roundIndexStep
 
 						while true do
-							local v42 = n15
-							local v43 = n16
+							local hashTemp24 = workingHashA
+							local hashTemp25 = lastRoundIndex
 
 							local rrotate = bit32.rrotate
-							local v45 = bit32.bxor(bit32.rrotate(v41, 6), bit32.rrotate(v41, 11), rrotate(v41, 25))
+							local hashTemp27 = bit32.bxor(bit32.rrotate(hashTemp23, 6), bit32.rrotate(hashTemp23, 11), rrotate(hashTemp23, 25))
 							local band = bit32.band
-							local n21 = (
-								v38
-								+ v45
-								+ bit32.bxor(bit32.band(v41, v40), band(bit32.bnot(v41), v39))
-								+ Crypto.K[n20 + 1]
-								+ tbl36[n20]
+							local temporaryHashE = (
+								hashTemp20
+								+ hashTemp27
+								+ bit32.bxor(bit32.band(hashTemp23, hashTemp22), band(bit32.bnot(hashTemp23), hashTemp21))
+								+ Crypto.K[constantIndex + 1]
+								+ messageSchedule[constantIndex]
 							) % 4294967296
 							local rrotate2 = bit32.rrotate
-							local v46 = bit32.bxor(bit32.rrotate(v42, 2), bit32.rrotate(v42, 13), rrotate2(v42, 22))
+							local hashTemp28 = bit32.bxor(bit32.rrotate(hashTemp24, 2), bit32.rrotate(hashTemp24, 13), rrotate2(hashTemp24, 22))
 							local band2 = bit32.band
-							local v47 = bit32.bxor(bit32.band(v42, v37), bit32.band(v42, v36), band2(v37, v36))
-							local n22 = (v35 + n21) % 4294967296
-							v35 = v36
-							v36 = v37
-							v37 = v42
-							v38 = v39
-							v39 = v40
-							v40 = v41
-							local v48 = v43
+							local hashTemp29 = bit32.bxor(bit32.band(hashTemp24, hashTemp19), bit32.band(hashTemp24, hashTemp18), band2(hashTemp19, hashTemp18))
+							local temporaryHashA = (hashTemp17 + temporaryHashE) % 4294967296
+							hashTemp17 = hashTemp18
+							hashTemp18 = hashTemp19
+							hashTemp19 = hashTemp24
+							hashTemp20 = hashTemp21
+							hashTemp21 = hashTemp22
+							hashTemp22 = hashTemp23
+							local hashTemp30 = hashTemp25
 
-							v41 = n22
-							n15 = (n21 + v46 + v47) % 4294967296
-							n16 = v48
+							hashTemp23 = temporaryHashA
+							workingHashA = (temporaryHashE + hashTemp28 + hashTemp29) % 4294967296
+							lastRoundIndex = hashTemp30
 
-							local v50 = n19
+							local hashTemp32 = roundCounter
 
-							if not (n19 + n17 <= n16) then
+							if not (roundCounter + roundIndexStep <= lastRoundIndex) then
 								break
 							end
 
-							n19 += n17
-							n20 = v50 + n17
+							roundCounter += roundIndexStep
+							constantIndex = hashTemp32 + roundIndexStep
 						end
 
-						n2 = v31
-						n3 = v32
-						n4 = v33
+						blockOffset = hashTemp13
+						paddedMessageLength = hashTemp14
+						blockSize = hashTemp15
 
-						for k, v42 in { n15, v37, v36, v35, v41, v40, v39, v38 } do
-							tbl35[k] = (tbl35[k] + v42) % 4294967296
+						for k, hashTemp24 in { workingHashA, hashTemp19, hashTemp18, hashTemp17, hashTemp23, hashTemp22, hashTemp21, hashTemp20 } do
+							hashState[k] = (hashState[k] + hashTemp24) % 4294967296
 						end
 					end
 
-					return string.pack(">I4I4I4I4I4I4I4I4", table.unpack(tbl35))
+					return string.pack(">I4I4I4I4I4I4I4I4", table.unpack(hashState))
 				end,
-				Hex = function(arg)
+				Hex = function(inputBytes)
 					return (
-						string.gsub(arg, ".", function(arg2)
-							return string.format("%02x", string.byte(arg2))
+						string.gsub(inputBytes, ".", function(byteCharacter)
+							return string.format("%02x", string.byte(byteCharacter))
 						end)
 					)
 				end,
-				Xor = function(arg, arg2)
-					local v19 = table.create(#arg)
-					for n4 = 1, #arg do
-						if n4 % 4096 == 0 then
+				Xor = function(firstByteString, secondByteString)
+					local hashTemp1 = table.create(#firstByteString)
+					for blockSize = 1, #firstByteString do
+						if blockSize % 4096 == 0 then
 							Crypto.Breathe()
 						end
 
 						local byte = string.byte
-						v19[n4] = string.char(bit32.bxor(string.byte(arg, n4), byte(arg2, n4)))
+						hashTemp1[blockSize] = string.char(bit32.bxor(string.byte(firstByteString, blockSize), byte(secondByteString, blockSize)))
 					end
 
-					return table.concat(v19)
+					return table.concat(hashTemp1)
 				end,
-				Hmac = function(arg, arg2)
-					local str3 = arg .. string.rep("\0", 64 - #arg)
-					local v19 = Crypto.Sha(Crypto.Xor(str3, string.rep("6", 64)) .. arg2)
-					return Crypto.Hex(Crypto.Sha(Crypto.Xor(str3, string.rep("\\", 64)) .. v19))
+				Hmac = function(secretKey, message)
+					local str3 = secretKey .. string.rep("\0", 64 - #secretKey)
+					local hashTemp1 = Crypto.Sha(Crypto.Xor(str3, string.rep("6", 64)) .. message)
+					return Crypto.Hex(Crypto.Sha(Crypto.Xor(str3, string.rep("\\", 64)) .. hashTemp1))
 				end,
-				Stream = function(arg, arg2, arg3)
-					local tbl35 = {}
-					for idx = 0, math.ceil(arg3 / 32) - 1 do
-						table.insert(tbl35, Crypto.Sha(arg .. arg2 .. idx))
+				Stream = function(secretKey, nonce, outputLength)
+					local streamBlocks = {}
+					for idx = 0, math.ceil(outputLength / 32) - 1 do
+						table.insert(streamBlocks, Crypto.Sha(secretKey .. nonce .. idx))
 					end
 
-					return string.sub(table.concat(tbl35), 1, arg3)
+					return string.sub(table.concat(streamBlocks), 1, outputLength)
 				end,
-				Random = function(arg)
+				Random = function(byteLength)
 					local userId = Players5.LocalPlayer.UserId
 					local jobId = game.JobId
 					return string.sub(
 						Crypto.Hex(Crypto.Sha(HttpService:GenerateGUID(false) .. userId .. jobId .. os.clock())),
 						1,
-						arg * 2
+						byteLength * 2
 					)
 				end,
-				Seal = function(arg, arg2)
-					local v19 = Crypto.Random(12)
-					local v20 = Crypto.Hex(Crypto.Xor(arg2, Crypto.Stream(arg, v19, #arg2)))
-					return v19 .. string.sub(Crypto.Hmac(arg, v19 .. v20), 1, 32) .. v20
+				Seal = function(secretKey, plainText)
+					local hashTemp1 = Crypto.Random(12)
+					local hashTemp2 = Crypto.Hex(Crypto.Xor(plainText, Crypto.Stream(secretKey, hashTemp1, #plainText)))
+					return hashTemp1 .. string.sub(Crypto.Hmac(secretKey, hashTemp1 .. hashTemp2), 1, 32) .. hashTemp2
 				end,
-				Open = function(arg, arg2)
-					if type(arg2) == "string" then
-						if #arg2 < 56 then
+				Open = function(secretKey, sealedData)
+					if type(sealedData) == "string" then
+						if #sealedData < 56 then
 							return
 						end
-						local str3 = string.sub(arg2, 1, 24)
-						local str4 = string.sub(arg2, 57)
+						local str3 = string.sub(sealedData, 1, 24)
+						local str4 = string.sub(sealedData, 57)
 
-						if string.sub(Crypto.Hmac(arg, str3 .. str4), 1, 32) ~= string.sub(arg2, 25, 56) then
+						if string.sub(Crypto.Hmac(secretKey, str3 .. str4), 1, 32) ~= string.sub(sealedData, 25, 56) then
 							return
 						end
 
-						local v19 = string.gsub(str4, "%x%x", function(arg3)
-							return string.char(tonumber(arg3, 16))
+						local hashTemp1 = string.gsub(str4, "%x%x", function(hexBytePair)
+							return string.char(tonumber(hexBytePair, 16))
 						end)
 
 						local ok, result =
-							pcall(HttpService.JSONDecode, HttpService, Crypto.Xor(v19, Crypto.Stream(arg, str3, #v19)))
+							pcall(HttpService.JSONDecode, HttpService, Crypto.Xor(hashTemp1, Crypto.Stream(secretKey, str3, #hashTemp1)))
 						if ok then
 							return result
 						end
@@ -508,8 +496,7 @@ local function isPresent(target)
     if target.Fruit then
         return hasGroundFruit()
     end
-    -- The source module does not locally detect Legendary Haki or Berry.
-    -- Legendary Sword detection in the source depends on its private game helper.
+
     return false
 end
 
@@ -574,7 +561,7 @@ local function startSession()
             u = tostring(LocalPlayer.UserId),
             p = tostring(game.PlaceId),
             j = game.JobId,
-            n = Crypto.Random(16),
+            messageBitLength = Crypto.Random(16),
             k = premiumKey,
             h = hwid,
         }))
@@ -584,7 +571,7 @@ local function startSession()
         }, sealed)
         if not response then return false, code, detail end
         if response.code == "clock" then
-            -- requestRaw has already applied the server clock offset; retry.
+         
         elseif response.code == "key" and premiumKey ~= "" then
             State.BadKey = premiumKey
             premiumKey = ""
@@ -696,7 +683,7 @@ local function scanCurrentServer()
     for _, target in ipairs(allTargets()) do
         if isPresent(target) then
             local detail = target.Fruit and fruitNames() or "Alive"
-            table.insert(found, { n = target.Api, s = detail, z = currentSea() })
+            table.insert(found, { messageBitLength = target.Api, s = detail, z = currentSea() })
         end
     end
     return found
@@ -878,6 +865,7 @@ local function makeHopTab(Window, config)
         Value = nil,
         AllowNone = true,
         SearchBarEnabled = true,
+        MenuWidth = 420,
         Callback = function(label)
             selectedEntry = serverMap[label]
             if selectedEntry then
@@ -992,7 +980,6 @@ local function makeHopTab(Window, config)
     return tab
 end
 
---// Load WindUI and create independent feature tabs
 local function loadWindUI()
     local urls = {
         "https://github.com/Footagesus/WindUI/releases/latest/download/main.lua",
@@ -1015,7 +1002,7 @@ local Window = WindUI:CreateWindow({
     Theme = "Crimson",
     Transparent = true,
     Resizable = true,
-    Size = UDim2.fromOffset(650, 500),
+    Size = UDim2.fromOffset(800, 650),
     ToggleKey = Enum.KeyCode.RightControl,
     Folder = "BOMB_HOP_BOMB HUB",
     OpenButton = {
@@ -1122,7 +1109,6 @@ SettingsTab:Paragraph({
     Desc = "Server list chỉ gồm server có client đã report lên BOMB HUB. Dịch vụ có rate limit và có thể thay đổi API protocol. Không chia sẻ Premium Key.",
 })
 
--- Initial report and periodic heartbeat, serialized with UI requests.
 task.spawn(function()
     task.wait(5)
     if not State.Busy then
@@ -1140,4 +1126,4 @@ task.spawn(function()
     end
 end)
 
-notify("BOMB HOP ready", "Đang dùng BOMB HUB API. Chọn tab và target rồi nhấn Refresh Servers.", "bomb")
+notify("BOMB HOP ready", "Chọn tab và target rồi nhấn Refresh Servers.", "bomb")
