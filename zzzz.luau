@@ -3608,9 +3608,9 @@ tbl3.CreateMain = function(arg)
 end
 
 tbl3.CreateNoti({
-    Title = "UI Library",
-    Desc = "The UI automatically hides once executed.\nPress the button at the bottom-left of the screen to show the GUI.",
-    ShowTime = 10,
+    Title = "Phong dep trai",
+    Desc = "Chúc ae ngon miệng",
+    ShowTime = 5,
 }, true)
 
 return tbl3
