@@ -312,7 +312,94 @@ local uiCorner = Instance.new("UICorner")
 uiCorner.Parent = frame
 uiCorner.CornerRadius = UDim.new(1, 0)
 
+tbl3.PlayToggleSound = function()
+    pcall(function()
+        local snd = tbl3._ToggleSound
+        if not snd or not snd.Parent then
+            snd = Instance.new("Sound")
+            snd.Name = "BombHubToggleSound"
+            snd.SoundId = "rbxassetid://123768108281416"
+            snd.Volume = 1
+            snd.Parent = game:GetService("SoundService")
+            tbl3._ToggleSound = snd
+        end
+        snd.TimePosition = 0
+        snd:Play()
+        local token = (tbl3._ToggleSoundToken or 0) + 1
+        tbl3._ToggleSoundToken = token
+        task.delay(1, function()
+            if tbl3._ToggleSoundToken == token and snd.Parent then
+                snd:Stop()
+            end
+        end)
+    end)
+end
+
+tbl3.GenieTime = 0.45
+tbl3.GenieMinScale = 0.04
+
+tbl3.AnimateMain = function(opening)
+    local gui = tbl4.Gui
+    local main = gui:FindFirstChild("Main")
+    if not main then
+        gui.Enabled = opening and true or false
+        return
+    end
+
+    local scale = main:FindFirstChild("GenieScale")
+    if not scale then
+        scale = Instance.new("UIScale")
+        scale.Name = "GenieScale"
+        scale.Scale = 1
+        scale.Parent = main
+    end
+
+    local token = (tbl3._MainToken or 0) + 1
+    tbl3._MainToken = token
+
+    local logoCenterX = textButton.AbsolutePosition.X + textButton.AbsoluteSize.X / 2
+    local logoCenterY = textButton.AbsolutePosition.Y + textButton.AbsoluteSize.Y / 2
+    local logoPos = UDim2.fromOffset(logoCenterX, logoCenterY)
+    local minScale = tbl3.GenieMinScale
+
+    if opening then
+        local restPos = tbl3._MainRestPos or main.Position
+        tbl3._MainRestPos = restPos
+        tbl3._MainBusy = true
+        if not gui.Enabled then
+            main.Position = logoPos
+            scale.Scale = minScale
+            gui.Enabled = true
+        end
+        local info = TweenInfo.new(tbl3.GenieTime, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+        TweenService:Create(main, info, {Position = restPos}):Play()
+        local tween = TweenService:Create(scale, info, {Scale = 1})
+        tween.Completed:Connect(function()
+            if tbl3._MainToken == token then
+                tbl3._MainBusy = false
+            end
+        end)
+        tween:Play()
+    else
+        if not tbl3._MainBusy then
+            tbl3._MainRestPos = main.Position
+        end
+        tbl3._MainBusy = true
+        local info = TweenInfo.new(tbl3.GenieTime, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
+        TweenService:Create(main, info, {Position = logoPos}):Play()
+        local tween = TweenService:Create(scale, info, {Scale = minScale})
+        tween.Completed:Connect(function()
+            if tbl3._MainToken == token then
+                tbl3._MainBusy = false
+                gui.Enabled = false
+            end
+        end)
+        tween:Play()
+    end
+end
+
 tbl3.ToggleUI = function()
+    tbl3.PlayToggleSound()
     local genv2 = getgenv()
     local uiToggled4
 
@@ -345,13 +432,7 @@ tbl3.ToggleUI = function()
     tbl5.BackgroundTransparency = backgroundTransparency2
     create(TweenService, frame, tweenInfo, tbl5):Play()
 
-    if game.CoreGui:FindFirstChild("Nousigi Hub GUI") then
-        for i, child in ipairs(game.CoreGui:GetChildren()) do
-            if child.Name == "Nousigi Hub GUI" then
-                child.Enabled = getgenv().UIToggled
-            end
-        end
-    end
+    tbl3.AnimateMain(getgenv().UIToggled)
 end
 
 tbl3.DestroyUI = function()
