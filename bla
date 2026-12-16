@@ -607,7 +607,7 @@ end
 
 local lib
 local uiOk, uiErr = pcall(function()
-	local raw = game:HttpGet("https://raw.githubusercontent.com/teddyhubdev/diepvy/refs/heads/main/zzz")
+	local raw = game:HttpGet("https://raw.githubusercontent.com/Fendezoc/phongdz2/refs/heads/main/zzzz.luau")
 	local fn, err = loadstring(raw)
 	if not fn then error(err or "UI loadstring failed") end
 	lib = fn()
