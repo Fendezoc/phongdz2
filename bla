@@ -1,5 +1,5 @@
-if getgenv().__BF_LOADED then
-	return getgenv().__BF_RESULT
+if getgenv().__BF_LOSTED then
+	return getgenv().__BF_RESUT
 end
 
 Settings = {}
