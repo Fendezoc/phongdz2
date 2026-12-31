@@ -61,6 +61,7 @@ local isTouchDevice = UserInputService.TouchEnabled and not UserInputService.Key
 Library.IsMobile = isTouchDevice
 
 local infoCache = {}
+local activeTweens = setmetatable({}, { __mode = "k" })
 
 local function getInfo(t, style, dir)
 	style = style or Enum.EasingStyle.Quint
@@ -75,7 +76,18 @@ local function getInfo(t, style, dir)
 end
 
 local function tween(obj, t, props, style, dir)
+	local previous = activeTweens[obj]
+	if previous then
+		previous:Cancel()
+		activeTweens[obj] = nil
+	end
 	local tw = TweenService:Create(obj, getInfo(t, style, dir), props)
+	activeTweens[obj] = tw
+	tw.Completed:Connect(function()
+		if activeTweens[obj] == tw then
+			activeTweens[obj] = nil
+		end
+	end)
 	tw:Play()
 	return tw
 end
@@ -229,7 +241,7 @@ end
 
 function Library:CreateWindow(o)
 	o = o or {}
-	local name = o.Name or "realkidHub"
+	local name = o.Name or "Bomb Hub"
 	local subtitle = o.Subtitle or "premium"
 	local themePair = Library.Themes[o.Theme or "Violet"] or Library.Themes.Violet
 	local accent = o.Accent or themePair[1]
@@ -289,15 +301,15 @@ function Library:CreateWindow(o)
 	mount(gui)
 	Window.Gui = gui
 
-	local W, H = 629, 359
-	local preferredScale = isTouchDevice and 0.85 or 1.25
+	local W, H = 660, 390
+	local preferredScale = isTouchDevice and 0.88 or 1.18
 	local scaleConfigPath = isTouchDevice and "RealKidUi/MobileScale.txt" or "RealKidUi/PCScale.txt"
 	if isfile and readfile and isfile(scaleConfigPath) then
 		local ok, savedScale = pcall(readfile, scaleConfigPath)
 		savedScale = ok and tonumber(savedScale)
 		if savedScale and savedScale > 0 and savedScale < math.huge then preferredScale = savedScale end
 	end
-	local sidebarW = 162
+	local sidebarW = 170
 	local fabSize = 44
 
 	local holder = new("Frame", {
@@ -313,7 +325,7 @@ function Library:CreateWindow(o)
 		Parent = gui,
 	})
 	corner(holder, 12)
-	local holderStroke = stroke(holder, Theme.Stroke, 0.15, 1)
+	local holderStroke = stroke(holder, Color3.fromRGB(255, 255, 255), 0.04, 1.5)
 
 	local body = new("Frame", {
 		Name = "Body",
@@ -626,7 +638,7 @@ function Library:CreateWindow(o)
 	corner(new("ImageLabel", {
 		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
-		Image = "rbxassetid://96220014754961",
+		Image = "rbxassetid://101022598047621",
 		Parent = logo,
 	}), 999)
 
@@ -1120,7 +1132,7 @@ function Library:CreateWindow(o)
 	corner(new("ImageLabel", {
 		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
-		Image = "rbxassetid://96220014754961",
+		Image = "rbxassetid://101022598047621",
 		Parent = fab,
 	}), 999)
 
